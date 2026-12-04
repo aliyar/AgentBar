@@ -8,6 +8,8 @@ version heading and uses them as the release notes.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-04
+
 ### Added
 
 - Claude's usage now shows for people who use Claude in its desktop app, with or without
@@ -388,7 +390,7 @@ version heading and uses them as the release notes.
   shows "—", a figure written hours ago says how old it is, and a context whose limit is
   not written anywhere reports its tokens instead of a made-up percentage.
 
-[Unreleased]: https://github.com/aliyar/AgentBar/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/aliyar/AgentBar/compare/v1.5.0...HEAD
 [1.0.0]: https://github.com/aliyar/AgentBar/releases/tag/v1.0.0
 [1.0.1]: https://github.com/aliyar/AgentBar/releases/tag/v1.0.1
 [1.1.0]: https://github.com/aliyar/AgentBar/releases/tag/v1.1.0
@@ -401,3 +403,4 @@ version heading and uses them as the release notes.
 [1.3.1]: https://github.com/aliyar/AgentBar/releases/tag/v1.3.1
 [1.4.0]: https://github.com/aliyar/AgentBar/releases/tag/v1.4.0
 [1.4.1]: https://github.com/aliyar/AgentBar/releases/tag/v1.4.1
+[1.5.0]: https://github.com/aliyar/AgentBar/releases/tag/v1.5.0
