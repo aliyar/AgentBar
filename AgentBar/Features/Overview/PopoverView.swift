@@ -15,6 +15,7 @@ struct PopoverView: View {
             route: navigation.route, onNavigate: { navigation.go(to: $0) },
             isRefreshing: model.isRefreshing || status.isRefreshing,
             onRefresh: { model.refresh(.manual); status.refresh(.manual) },
+            onAccountAction: { model.perform($1, for: $0) },
             onSettings: { AppDependencies.shared.settingsWindow.show() },
             onQuit: { NSApp.terminate(nil) }))
             .frame(width: PanelStyles.style(settings.panelStyle).width)

@@ -309,6 +309,28 @@ Claude Code writes `usage.json`, which it does not.
 | Codex | `~/.codex/auth.json` → `tokens.access_token`, `account_id` (only `auth_mode: chatgpt`; expired tokens are not used, never refreshed, since Codex refreshes its own file) | `chatgpt.com/backend-api/wham/usage` (header `ChatGPT-Account-Id`) | `rate_limit.primary_window/secondary_window`, `additional_rate_limits[]`, `credits` |
 | Cursor | `…/Cursor/User/globalStorage/state.vscdb` → `cursorAuth/accessToken`, sent as the cookie `WorkosCursorSessionToken=<user id>::<token>` | `cursor.com/api/usage-summary` | `individualUsage.plan` → `overall` → `teamUsage.pooled`, billing cycle |
 
+- **Claude Code's lapsed token** (`ClaudeCodeRenewal`): the access token in the Keychain item
+  lasts about 8 hours (`expiresAt`, milliseconds) and only Claude Code renews it, when it runs.
+  The app never renews it itself: a renewal rotates the refresh token, and Claude Code, still
+  holding the old one, would be signed out. When the token has lapsed the app finds `claude`
+  (the usual install folders, newest nvm Node first, then `$SHELL -l -i -c 'command -v claude'`),
+  runs `claude auth status --json` and, if the token is still lapsed, a one-word
+  `claude -p --model haiku --tools "" --no-session-persistence` from an empty folder of its own,
+  then reads the item again. At most once per 15 minutes from the timer; the refresh button
+  and the panel's **Renew** skip the wait. CodexBar does the same ("delegated refresh"),
+  from its refresh button only.
+- **Claude Desktop** (`ClaudeDesktop`), when there is no current Claude Code token: the
+  desktop app's claude.ai session, cookie `sessionKey` (and `lastActiveOrg`) in
+  `~/Library/Application Support/Claude/Cookies`, Chromium's store. Values are `v10`,
+  AES-128-CBC (IV of 16 spaces) under PBKDF2-SHA1(password, "saltysalt", 1003, 16 bytes); from
+  schema 24 the plaintext starts with the host's SHA-256 (32 bytes). The password is the
+  Keychain item `Claude Safe Storage` / `Claude`, read through `SecItemCopyMatching` so that
+  **Always Allow** trusts AgentBar rather than every `security` caller. Every read forbids the
+  prompt (`LAContext.interactionNotAllowed` plus `u_AuthUI: u_AuthUIF`) except the one the
+  panel's **Allow** makes. Usage: `claude.ai/api/organizations/<org>/usage?cedar_ember=1`
+  with `Cookie: sessionKey=…`, the same shape as Claude Code's (`ClaudeReader`); the org
+  comes from the cookie, else `claude.ai/api/organizations` (one with `chat`). Seen working
+  4 Dec 2026.
 - **Why the `security` tool and not the Security framework**: Claude Code stores the item
   through `security`, so macOS trusts that tool to read it back silently. A direct
   `SecItemCopyMatching` from AgentBar would put up a Keychain prompt on every launch.

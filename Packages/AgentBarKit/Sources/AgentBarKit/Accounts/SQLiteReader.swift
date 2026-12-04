@@ -55,4 +55,21 @@ struct SQLiteReader {
         guard sqlite3_step(query) == SQLITE_ROW, let value = sqlite3_column_text(query, 0) else { return nil }
         return String(cString: value)
     }
+
+    /// The first row a query finds, each column as its bytes (text or blob alike); nil
+    /// when nothing matches or the query is not understood.
+    func firstRow(_ sql: String, arguments: [String] = []) -> [Data]? {
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let query = statement else { return nil }
+        defer { sqlite3_finalize(query) }
+        for (index, argument) in arguments.enumerated() {
+            sqlite3_bind_text(query, Int32(index + 1), argument, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+        }
+        guard sqlite3_step(query) == SQLITE_ROW else { return nil }
+        return (0..<sqlite3_column_count(query)).map { column in
+            let count = Int(sqlite3_column_bytes(query, column))
+            guard count > 0, let bytes = sqlite3_column_blob(query, column) else { return Data() }
+            return Data(bytes: bytes, count: count)
+        }
+    }
 }

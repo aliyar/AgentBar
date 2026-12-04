@@ -20,6 +20,8 @@ struct GlassOverview: View {
     /// The refresh button's state and action; the accounts are asked again.
     var isRefreshing = false
     var onRefresh: () -> Void = {}
+    /// A button beside an account's problem was pressed.
+    var onAccountAction: (Agent, AccountAction) -> Void = { _, _ in }
     var presentation: PanelPresentation = .popover
     /// Which screen is showing, and how to get to another.
     var route: PanelRoute = .overview
@@ -92,7 +94,8 @@ struct GlassOverview: View {
                                  isStale: snapshot.isStale(agent, at: now), now: now, showsClock: $showsClock,
                                  status: statuses[agent], statusProblem: statusProblems[agent],
                                  showsStatus: showsStatus,
-                                 openStatus: { navigate(to: .status(agent)) })
+                                 openStatus: { navigate(to: .status(agent)) },
+                                 onAction: { onAccountAction(agent, $0) })
                 case .conversations:
                     ConversationsSection(conversations: conversations)
                 }

@@ -39,6 +39,8 @@ struct UsageSection: View {
     var showsStatus = false
     /// Opens this agent's status screen over the panel.
     var openStatus: () -> Void = {}
+    /// The button beside an account's problem, when it offers one.
+    var onAction: (AccountAction) -> Void = { _ in }
 
     @Environment(\.colorScheme) private var scheme
 
@@ -54,6 +56,8 @@ struct UsageSection: View {
             GroupBox_ {
                 if !agent.isInstalled {
                     Note("Not installed: \(agent.folderPath) is not on this Mac")
+                } else if limits.isEmpty, let action = account?.action {
+                    ActionNote(action: action, perform: onAction)
                 } else if limits.isEmpty, let problem = account?.problem {
                     Note(agent == .codex ? "Nothing on disk yet, and the account says: \(problem)" : "\(agent.title)'s usage comes from its account: \(problem)")
                 } else if limits.isEmpty {
@@ -67,6 +71,11 @@ struct UsageSection: View {
                 if agent.isInstalled, let resetCredits {
                     Rectangle().fill(glass.hairline).frame(height: 0.5)
                     ResetCreditsRow(agent: agent, credits: resetCredits, now: now)
+                }
+                // Figures from before the problem stay, with what would bring them current.
+                if agent.isInstalled, !limits.isEmpty, let action = account?.action {
+                    Rectangle().fill(glass.hairline).frame(height: 0.5)
+                    ActionNote(action: action, perform: onAction)
                 }
             }
         }
@@ -350,6 +359,28 @@ struct GroupBox_<Content: View>: View {
 }
 
 /// A group with nothing to draw says why, in one quiet line.
+/// Why an account did not answer, beside the button that does something about it.
+struct ActionNote: View {
+    let action: AccountAction
+    let perform: (AccountAction) -> Void
+
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Text(action.explanation)
+                .font(.system(size: 11))
+                .foregroundStyle(Palette.glass(scheme).tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action.title) { perform(action) }
+                .controlSize(.small)
+        }
+        .padding(.vertical, 7)
+        .padding(.horizontal, 10)
+    }
+}
+
 struct Note: View {
     let text: String
     init(_ text: String) { self.text = text }

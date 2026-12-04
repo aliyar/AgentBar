@@ -11,6 +11,11 @@ public enum AccountUsage {
     public enum Problem: Error, Equatable, Sendable {
         case notSignedIn
         case unauthorized
+        /// Claude Code's sign-in has lapsed, and running Claude Code did not renew it.
+        case lapsed
+        /// Claude's desktop app is signed in, and the Keychain wants a yes before its
+        /// session can be read.
+        case needsAccess
         case offline(String)
         /// 429: asked too often. `retryAfter` is the server's own word on when to ask
         /// again, when it gave one.
@@ -23,10 +28,21 @@ public enum AccountUsage {
             switch self {
             case .notSignedIn: "not signed in"
             case .unauthorized: "sign in again"
+            case .lapsed: "sign-in lapsed"
+            case .needsAccess: "needs your OK"
             case .offline: "offline"
             case .rateLimited: "asked too often"
             case .badResponse(let code): "no answer (\(code))"
             case .unreadable: "unexpected answer"
+            }
+        }
+
+        /// What a person can do about it from the panel, when there is something.
+        public var action: AccountAction? {
+            switch self {
+            case .lapsed: .renewClaudeCode
+            case .needsAccess: .allowClaudeDesktop
+            default: nil
             }
         }
     }
@@ -44,10 +60,61 @@ public enum AccountUsage {
     }
 
     /// What the account reports, or why it could not be asked.
-    public static func fetch(_ agent: Agent, session: URLSession = .shared, now: Date = .now) async -> Result<Reading, Problem> {
-        // Read once: the sign-in carries Claude's plan as well as its token.
-        let claude = agent == .claude ? Credentials.claude() : nil
-        guard let request = request(for: agent, now: now, claude: claude) else { return .failure(.notSignedIn) }
+    ///
+    /// `manual` is a person asking (the refresh button, or Renew): Claude Code may then be
+    /// run to renew its sign-in however recently that last failed. `allowPrompt` lets
+    /// macOS ask for the key to Claude Desktop's session; only the panel's Allow sets it.
+    public static func fetch(_ agent: Agent, session: URLSession = .shared, now: Date = .now,
+                             manual: Bool = false, allowPrompt: Bool = false) async -> Result<Reading, Problem> {
+        if agent == .claude {
+            return await claude(session: session, now: now, manual: manual, allowPrompt: allowPrompt)
+        }
+        guard let request = request(for: agent, now: now) else { return .failure(.notSignedIn) }
+        return await answer(agent, to: request, session: session, now: now)
+    }
+
+    /// Claude, from whichever sign-in this Mac has: Claude Code's, renewed by Claude Code
+    /// when it has lapsed, or else the desktop app's claude.ai session.
+    static func claude(session: URLSession, now: Date, manual: Bool, allowPrompt: Bool) async -> Result<Reading, Problem> {
+        var code = Credentials.claude()
+        if let lapsed = code, lapsed.isExpired(at: now) {
+            code = await ClaudeCodeRenewal.renew(manual: manual) ?? lapsed
+        }
+        if let code, !code.isExpired(at: Date()), let request = request(for: .claude, now: now, claude: code) {
+            let result = await answer(.claude, to: request, session: session, now: now, plan: code.plan)
+            // A token Claude Code still holds but the account no longer takes: the
+            // desktop app's session may still answer.
+            if case .failure(.unauthorized) = result, ClaudeDesktop.isSignedIn(),
+               case .success(let reading) = await desktop(session: session, now: now, allowPrompt: allowPrompt) {
+                return .success(reading)
+            }
+            return result
+        }
+        if ClaudeDesktop.isSignedIn() {
+            return await desktop(session: session, now: now, allowPrompt: allowPrompt)
+        }
+        return .failure(code == nil ? .notSignedIn : .lapsed)
+    }
+
+    /// Claude through the desktop app's claude.ai session.
+    static func desktop(session: URLSession, now: Date, allowPrompt: Bool) async -> Result<Reading, Problem> {
+        let signIn: ClaudeDesktop.Session
+        switch ClaudeDesktop.session(allowPrompt: allowPrompt) {
+        case .success(let found): signIn = found
+        case .failure(.notSignedIn): return .failure(.notSignedIn)
+        // Refused at the prompt, or not asked yet: either way the next step is the
+        // person's, so the panel offers Allow again.
+        case .failure(.needsPermission), .failure(.unreadable): return .failure(.needsAccess)
+        }
+        guard let request = await ClaudeDesktop.usageRequest(for: signIn, using: session) else {
+            return .failure(.unauthorized)
+        }
+        return await answer(.claude, to: request, session: session, now: now)
+    }
+
+    /// Sends one usage request and reads its answer.
+    static func answer(_ agent: Agent, to request: URLRequest, session: URLSession, now: Date,
+                       plan: String? = nil) async -> Result<Reading, Problem> {
         // Asked beside the usage, not after it: a second round trip would double the wait
         // for figures that do not depend on it.
         async let resets = resetCredits(for: agent, session: session, now: now)
@@ -76,8 +143,8 @@ public enum AccountUsage {
         case .codex: codexReading(from: data)
         case .cursor: cursorReading(from: data)
         }
-        // Claude states no plan in its usage answer; its sign-in does.
-        if let plan = claude?.plan { reading.identity.plan = plan }
+        // Claude states no plan in its usage answer; Claude Code's sign-in does.
+        if let plan { reading.identity.plan = plan }
         guard !reading.isEmpty else { return .failure(.unreadable) }
         // Codex lists its resets at an address of their own; Claude's came in the answer.
         if let resets = await resets { reading.resetCredits = resets }
@@ -96,7 +163,11 @@ public enum AccountUsage {
         if parts.queryItems?.isEmpty == true { parts.queryItems = nil }
         var plain = request
         plain.url = parts.url
-        plain.setValue(claudeLegacyUserAgent(version: version), forHTTPHeaderField: "User-Agent")
+        // claude.ai's own address (the desktop session) is asked as it was; only Claude
+        // Code's takes the plainer client name.
+        if url.host == claudeUsageURL.host {
+            plain.setValue(claudeLegacyUserAgent(version: version), forHTTPHeaderField: "User-Agent")
+        }
         return plain
     }
 
@@ -350,4 +421,29 @@ public enum AccountUsage {
 private func zip<A, B>(_ a: A?, _ b: B?) -> (A, B)? {
     guard let a, let b else { return nil }
     return (a, b)
+}
+
+/// Something a person can do from the panel about an account that did not answer.
+public enum AccountAction: String, Codable, Sendable {
+    /// Run Claude Code so it renews its sign-in.
+    case renewClaudeCode
+    /// Let macOS ask for the key to Claude Desktop's session.
+    case allowClaudeDesktop
+
+    public var title: String {
+        switch self {
+        case .renewClaudeCode: "Renew"
+        case .allowClaudeDesktop: "Allow"
+        }
+    }
+
+    /// What happened and what the button does, for the panel when there are no figures.
+    public var explanation: String {
+        switch self {
+        case .renewClaudeCode:
+            "Claude Code's sign-in has lapsed and could not be renewed. Renew runs Claude Code once to renew it; so does running claude in Terminal."
+        case .allowClaudeDesktop:
+            "Claude's desktop app is signed in. To read its usage, AgentBar needs your OK: press Allow, then Always Allow when macOS asks."
+        }
+    }
 }

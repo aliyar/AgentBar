@@ -125,7 +125,7 @@ export const install = [
 export const faq = [
   {
     q: "Why does it ask my accounts, and what does it send?",
-    a: "Claude Code, Codex and Cursor each keep a sign-in on this Mac. AgentBar uses it, read-only, to ask the account how much of each window is used, which is the same page you would open in the browser. One request every ten minutes while that agent is at work, once an hour while it is not, and one when you press refresh (at most every two minutes); none when you open the panel. If a service says it was asked too often, nothing more is asked until it says to. The last answer is kept on this Mac so the panel is not empty after a restart; no token is ever stored, shown or sent anywhere else.",
+    a: "Claude Code (or Claude’s desktop app), Codex and Cursor each keep a sign-in on this Mac. AgentBar uses it, read-only, to ask the account how much of each window is used, which is the same page you would open in the browser. One request every ten minutes while that agent is at work, once an hour while it is not, and one when you press refresh (at most every two minutes); none when you open the panel. If a service says it was asked too often, nothing more is asked until it says to. The last answer is kept on this Mac so the panel is not empty after a restart; no token is ever stored, shown or sent anywhere else.",
   },
   {
     q: "Does it read my conversations?",

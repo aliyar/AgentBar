@@ -8,6 +8,21 @@ version heading and uses them as the release notes.
 
 ## [Unreleased]
 
+### Added
+
+- Claude's usage now shows for people who use Claude in its desktop app, with or without
+  Claude Code. AgentBar reads the desktop app's claude.ai session and asks claude.ai's own usage
+  address. The session is encrypted with a key Claude keeps in the Keychain, so macOS may ask
+  once: the panel says so and offers **Allow**, and nothing is asked before you press it.
+
+### Fixed
+
+- Claude no longer says "sign in again" when Claude Code's sign-in has only lapsed. Claude Code
+  renews its token only while it runs, so on a Mac where it runs now and then the token it keeps
+  is usually out of date. AgentBar now runs Claude Code briefly, out of sight, to renew it (at
+  most once a quarter of an hour, with nothing saved and no project touched) and then asks
+  again. When that cannot work the panel says what happened and offers **Renew**.
+
 ## [1.4.1] - 2026-11-16
 
 ### Fixed

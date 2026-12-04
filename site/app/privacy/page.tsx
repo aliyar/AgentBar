@@ -17,7 +17,7 @@ export default function Privacy() {
       <main className="sheet" id="main">
         <article className="doc">
           <h1>Privacy</h1>
-        <p className="doc-date">Last updated 16 November 2026</p>
+        <p className="doc-date">Last updated 4 December 2026</p>
         <p className="doc-lead">
           The short version: {site.name} has no backend, no account of its own and no telemetry. Nothing about
           you, your agents or your usage is collected by us, transmitted to us, or stored anywhere but on your
@@ -40,7 +40,11 @@ export default function Privacy() {
           <li>
             <strong>Your own agents’ accounts.</strong> To show the limits only the account knows, {site.name}
             asks each agent’s service with the sign-in that agent already keeps on this Mac: Claude through Claude
-            Code’s sign-in, Codex through its ChatGPT sign-in, Cursor through the editor’s. Each is one read-only
+            Code’s sign-in, or else the claude.ai session of Claude’s desktop app; Codex through its ChatGPT
+            sign-in; Cursor through the editor’s. The desktop app’s session is encrypted with a key Claude keeps in
+            the Keychain, which {site.name} reads only after you press Allow and macOS asks you. When Claude Code’s
+            sign-in has lapsed, {site.name} runs Claude Code for a moment so that it renews the sign-in itself; if
+            that is not enough, the run asks Claude’s smallest model for a single word, with nothing saved. Each is one read-only
             request every ten minutes while that agent is at work, once an hour while it is not, and one when you
             press refresh (at most every two minutes); when a service answers that it was asked too often, nothing
             more is asked until the time it gives. Codex’s is two at once, its usage and the limit resets it holds;

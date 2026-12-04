@@ -169,43 +169,58 @@ struct TerminalOverview: View {
                         now: now, openStatus: { navigate(to: .status(agent)) })
             if !agent.isInstalled {
                 Text("not installed").font(Self.mono(10.5)).foregroundStyle(palette.faint)
+            } else if let action = context.snapshot.accounts[agent]?.action {
+                if !limits.isEmpty { windows(limits, activeSince: activeSince, now: now, palette: palette) }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(action.explanation)
+                        .font(Self.mono(10.5)).foregroundStyle(palette.faint)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Command(":\(action.title.lowercased())", palette: palette, color: palette.ghost,
+                            help: action.title, flashes: true) { context.onAccountAction(agent, action) }
+                }
             } else if limits.isEmpty {
                 Text(context.snapshot.accounts[agent]?.problem.map { "account: \($0)" } ?? "nothing reported yet")
                     .font(Self.mono(10.5)).foregroundStyle(palette.faint)
             } else {
-                ForEach(limits) { limit in
-                    let rolled = limit.hasRolledOver(by: now)
-                    let used = rolled ? 0 : limit.percentUsed
-                    let windowEnd = limit.currentWindowEnd(now: now, activeSince: activeSince)
-                    let dimmed = rolled && windowEnd == nil
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(Self.label(limit.title))
-                            .font(Self.mono(11))
-                            .foregroundStyle(dimmed ? palette.faint : palette.key)
-                            .lineLimit(1)
-                            .frame(width: 100, alignment: .leading)
-                        BlockMeter(fraction: used / 100, lit: palette.meter(used), track: palette.meterTrack, dimmed: dimmed)
-                        Spacer(minLength: 4)
-                        Text(Format.percent(used))
-                            .font(Self.mono(9.5))
-                            .monospacedDigit()
-                            .foregroundStyle(Palette.level(used) == .hot ? palette.alertValue : palette.dim)
-                            .frame(width: 30, alignment: .trailing)
-                        Text(Self.reset(limit, windowEnd: windowEnd, now: now, clock: showsClock))
-                            .font(Self.mono(11))
-                            .monospacedDigit()
-                            .foregroundStyle(dimmed ? palette.faint : palette.value)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .frame(minWidth: 40, alignment: .trailing)
-                            .contentShape(Rectangle())
-                            .onTapGesture { showsClock.toggle() }
-                            .tip(showsClock ? "Click for the time left" : "Click for the time it starts over")
-                    }
-                }
+                windows(limits, activeSince: activeSince, now: now, palette: palette)
             }
             if agent.isInstalled, let resets = context.snapshot.resetCredits[agent] {
                 TerminalResetsRow(agent: agent, credits: resets, now: now, palette: palette)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func windows(_ limits: [UsageLimit], activeSince: Date?, now: Date, palette: TerminalPalette) -> some View {
+        ForEach(limits) { limit in
+            let rolled = limit.hasRolledOver(by: now)
+            let used = rolled ? 0 : limit.percentUsed
+            let windowEnd = limit.currentWindowEnd(now: now, activeSince: activeSince)
+            let dimmed = rolled && windowEnd == nil
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(Self.label(limit.title))
+                    .font(Self.mono(11))
+                    .foregroundStyle(dimmed ? palette.faint : palette.key)
+                    .lineLimit(1)
+                    .frame(width: 100, alignment: .leading)
+                BlockMeter(fraction: used / 100, lit: palette.meter(used), track: palette.meterTrack, dimmed: dimmed)
+                Spacer(minLength: 4)
+                Text(Format.percent(used))
+                    .font(Self.mono(9.5))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.level(used) == .hot ? palette.alertValue : palette.dim)
+                    .frame(width: 30, alignment: .trailing)
+                Text(Self.reset(limit, windowEnd: windowEnd, now: now, clock: showsClock))
+                    .font(Self.mono(11))
+                    .monospacedDigit()
+                    .foregroundStyle(dimmed ? palette.faint : palette.value)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .frame(minWidth: 40, alignment: .trailing)
+                    .contentShape(Rectangle())
+                    .onTapGesture { showsClock.toggle() }
+                    .tip(showsClock ? "Click for the time left" : "Click for the time it starts over")
             }
         }
     }

@@ -83,13 +83,15 @@ public struct AccountRecord: Equatable, Codable, Sendable {
     public var answer: Reading?
     public var answeredAt: Date?
     public var problem: String?
+    public var action: AccountAction?
     public var schedule: AccountSchedule
 
     public init(answer: Reading? = nil, answeredAt: Date? = nil, problem: String? = nil,
-                schedule: AccountSchedule = AccountSchedule()) {
+                action: AccountAction? = nil, schedule: AccountSchedule = AccountSchedule()) {
         self.answer = answer
         self.answeredAt = answeredAt
         self.problem = problem
+        self.action = action
         self.schedule = schedule
     }
 }

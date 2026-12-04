@@ -123,6 +123,8 @@ struct OverviewContext {
     var onNavigate: (PanelRoute) -> Void = { _ in }
     var isRefreshing = false
     var onRefresh: () -> Void = {}
+    /// A button beside an account's problem was pressed.
+    var onAccountAction: (Agent, AccountAction) -> Void = { _, _ in }
     var onSettings: () -> Void = {}
     var onQuit: () -> Void = {}
 

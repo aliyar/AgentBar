@@ -50,6 +50,8 @@ final class AgentsModel {
     /// between launches so a relaunch neither shows nothing nor asks into a refusal.
     @ObservationIgnored private lazy var records: [Agent: AccountRecord] = accountStore?.read() ?? [:]
     @ObservationIgnored private var loggedResets: Set<Agent> = []
+    /// Buttons pressed in the panel, waiting for the next read to act on them.
+    @ObservationIgnored private var requestedActions: [Agent: AccountAction] = [:]
 
     func start() {
         // A launch is not a press of the refresh button: the accounts are asked only when
@@ -65,6 +67,14 @@ final class AgentsModel {
         }
     }
 
+    /// Does what the panel's button beside an account's problem offers: asks that account
+    /// straight away, whatever its schedule says, as a person asking. Allow is the one
+    /// ask that may let macOS put up its Keychain question.
+    func perform(_ action: AccountAction, for agent: Agent) {
+        requestedActions[agent] = action
+        refresh(.manual)
+    }
+
     /// Re-reads every enabled agent, and asks the accounts that are due. Coalesced: a
     /// popover opening while one is in flight does not start a second, but its reason is
     /// kept so the accounts are asked right after.
@@ -78,8 +88,11 @@ final class AgentsModel {
         let sample = showsSampleData
         let now = Date()
         let trigger: AccountSchedule.Trigger = reason == .manual ? .manual : .timer
+        let actions = sample ? [:] : requestedActions
+        requestedActions = [:]
         let due = sample ? [] : agents.filter { agent in
             guard liveAgents.contains(agent) else { return false }
+            if actions[agent] != nil { return true }
             let record = records[agent] ?? AccountRecord()
             return record.schedule.isDue(trigger, now: now, answeredAt: record.answeredAt,
                                          lastActivity: snapshot.latestActivity(for: agent))
@@ -92,7 +105,11 @@ final class AgentsModel {
             var results: [Agent: Result<Reading, AccountUsage.Problem>] = [:]
             await withTaskGroup(of: (Agent, Result<Reading, AccountUsage.Problem>).self) { group in
                 for agent in due {
-                    group.addTask { (agent, await AccountUsage.fetch(agent, now: now)) }
+                    let action = actions[agent]
+                    group.addTask {
+                        (agent, await AccountUsage.fetch(agent, now: now, manual: trigger == .manual || action != nil,
+                                                         allowPrompt: action == .allowClaudeDesktop))
+                    }
                 }
                 for await (agent, result) in group { results[agent] = result }
             }
@@ -115,10 +132,12 @@ final class AgentsModel {
                     record.answer = reading
                     record.answeredAt = now
                     record.problem = nil
+                    record.action = nil
                     record.schedule.recordSuccess()
                     Log.app.debug("\(agent.rawValue, privacy: .public) account: \(reading.limits.count) windows")
                 case .failure(let problem):
                     record.problem = problem.description
+                    record.action = problem.action
                     if case .rateLimited(let retryAfter) = problem {
                         record.schedule.recordRefusal(retryAfter: retryAfter, now: now)
                         // Logged with what the server said, so the limit nobody publishes
@@ -183,7 +202,7 @@ final class AgentsModel {
         var snapshot = read
         for agent in agents {
             let record = records[agent]
-            var status = AccountStatus(fetchedAt: record?.answeredAt, problem: record?.problem)
+            var status = AccountStatus(fetchedAt: record?.answeredAt, problem: record?.problem, action: record?.action)
             if liveAgents.contains(agent), let answer = record?.answer, let answeredAt = record?.answeredAt {
                 // The plan is not a reading and does not go stale the way a window does,
                 // so it is taken from whichever source named it - Cursor and Claude name

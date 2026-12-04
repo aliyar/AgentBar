@@ -79,9 +79,12 @@ public struct AccountStatus: Equatable, Codable, Sendable {
     public var fetchedAt: Date?
     /// Why the last attempt gave nothing, in words for the panel; nil after a success.
     public var problem: String?
+    /// What the panel can offer to do about the problem, when anything.
+    public var action: AccountAction?
 
-    public init(fetchedAt: Date? = nil, problem: String? = nil) {
+    public init(fetchedAt: Date? = nil, problem: String? = nil, action: AccountAction? = nil) {
         self.fetchedAt = fetchedAt
         self.problem = problem
+        self.action = action
     }
 }

@@ -82,7 +82,8 @@ picks the theme, the windows to show, and whether the running conversations are 
   account knows are asked of that account with the sign-in it already keeps here, read-only: every
   ten minutes while the agent works, hourly while it does not, and on a refresh. When a service
   says it was asked too often, nothing more is asked until it says to. No credential is stored,
-  shown or logged.
+  shown or logged. When Claude Code's sign-in has lapsed, Claude Code itself is run for a moment
+  to renew it; AgentBar never renews or writes a sign-in of its own.
 - **Self-updating.** A daily check through [Sparkle](https://sparkle-project.org), EdDSA-signed
   releases, signed with a Developer ID certificate and notarized by Apple.
 
@@ -139,7 +140,7 @@ already under way when you open your Mac is not announced at all.
 | Source | What it gives | What it costs |
 |---|---|---|
 | The agents' own files under your home folder | The sessions they run, and the windows Codex writes | Nothing leaves the Mac |
-| Each agent's own sign-in, already on this Mac | Claude's and Cursor's windows, the figures only the account knows (usage from another Mac, or from while the agent was not running), and the limit resets Claude and Codex hold | One read-only request every ten minutes while the agent works, hourly otherwise, and one on a refresh |
+| Each agent's own sign-in, already on this Mac (for Claude: Claude Code's, or else the desktop app's claude.ai session) | Claude's and Cursor's windows, the figures only the account knows (usage from another Mac, or from while the agent was not running), and the limit resets Claude and Codex hold | One read-only request every ten minutes while the agent works, hourly otherwise, and one on a refresh |
 | The public status pages (`status.claude.com`, `status.openai.com`, `status.cursor.com`) | Whether the service is well | No account, and nothing about you |
 
 An agent you turn off is neither read nor asked about. Update checks and the status pages each have

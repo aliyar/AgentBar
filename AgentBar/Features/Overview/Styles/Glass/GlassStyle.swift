@@ -15,6 +15,7 @@ enum GlassStyle: PanelStyle {
                           showsStatus: context.showsStatus,
                           onSettings: context.onSettings, onQuit: context.onQuit,
                           isRefreshing: context.isRefreshing, onRefresh: context.onRefresh,
+                          onAccountAction: context.onAccountAction,
                           presentation: context.presentation,
                           route: context.route, onNavigate: context.onNavigate)
                 // The popover's own material gives the blur; the gradient on top gives

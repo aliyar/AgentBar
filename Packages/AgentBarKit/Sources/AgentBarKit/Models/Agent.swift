@@ -51,7 +51,12 @@ public enum Agent: String, CaseIterable, Identifiable, Codable, Sendable, Coding
     public var folderPath: String { "~/\(folderName)" }
 
     /// Whether the agent is on this Mac at all. One that is not installed is not shown.
-    public var isInstalled: Bool { FileManager.default.fileExists(atPath: defaultURL.path) }
+    /// Claude's desktop app counts for Claude: its account answers for Claude on a Mac
+    /// where Claude Code was never run.
+    public var isInstalled: Bool {
+        if FileManager.default.fileExists(atPath: defaultURL.path) { return true }
+        return self == .claude && ClaudeDesktop.cookieStores().contains { FileManager.default.fileExists(atPath: $0.path) }
+    }
 
     /// Whether its folder can be read. Always true for an installed agent while the app is
     /// not sandboxed; kept as the one question to ask, for the day that changes.

@@ -16,6 +16,15 @@ public enum Credentials {
         public let accessToken: String
         /// The plan the sign-in was issued for: "Max 20x", "Pro".
         public let plan: String?
+        /// When the access token stops being accepted. Claude Code renews it when it runs,
+        /// a few hours at a time, so a Mac where it runs seldom mostly holds a lapsed one.
+        public var expiresAt: Date? = nil
+
+        /// Lapsed, or about to: a minute's margin, so a token is not sent to die in flight.
+        public func isExpired(at now: Date) -> Bool {
+            guard let expiresAt else { return false }
+            return expiresAt <= now.addingTimeInterval(60)
+        }
     }
 
     // MARK: Claude Code
@@ -46,12 +55,15 @@ public enum Credentials {
                 let subscriptionType: String?
                 /// "default_claude_max_20x" - the multiplier a Max plan was sold with.
                 let rateLimitTier: String?
+                /// Milliseconds since 1970.
+                let expiresAt: Double?
             }
             let claudeAiOauth: OAuth?
         }
         guard let oauth = (try? JSONDecoder().decode(File.self, from: data))?.claudeAiOauth,
               let token = oauth.accessToken, !token.isEmpty else { return nil }
-        return Claude(accessToken: token, plan: claudePlan(oauth.subscriptionType, tier: oauth.rateLimitTier))
+        return Claude(accessToken: token, plan: claudePlan(oauth.subscriptionType, tier: oauth.rateLimitTier),
+                      expiresAt: oauth.expiresAt.map { Date(timeIntervalSince1970: $0 / 1000) })
     }
 
     /// "max" with a 20x tier is the plan a person calls "Max 20x"; the multiplier is the
